@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackjack Calculator</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:#101512;color:#eef3ef;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:14px}
+main{max-width:620px;margin:0 auto;display:grid;gap:10px}
+.box{background:#19221d;border:1px solid #2a3830;border-radius:12px;padding:10px 12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stats .box{text-align:center;padding:8px 4px;min-width:0}
+.lab{font-size:11px;color:#93a89b;text-transform:uppercase;letter-spacing:.05em}
+.num{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.sub{font-size:11px;color:#93a89b}
+.good{color:#5fe08f}.bad{color:#ff8b7a}.mid{color:#ffd66b}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:11px 4px;background:#2a3830;color:#eef3ef;font-weight:700}
+button.sel,button.go{background:#2f7d4f}
+button:disabled{opacity:.28;cursor:default}
+#betRow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+input,select{background:#101512;color:#eef3ef;border:1px solid #2a3830;border-radius:8px;padding:6px 8px;font:inherit}
+input[type=number]{width:92px}
+input[type=checkbox]{width:16px;height:16px;accent-color:#5fe08f}
+.zone{cursor:pointer;min-height:70px}
+.zone.on{border-color:#ffd66b;box-shadow:0 0 0 1px #ffd66b}
+.zhead{display:flex;justify-content:space-between;margin-bottom:6px}
+.cards{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;align-items:center}
+.card{background:#fbfaf5;color:#14181a;border-radius:6px;min-width:30px;padding:5px 7px;text-align:center;font-weight:800}
+.hint{color:#7f948a;font-size:13px}
+#advice{text-align:center;min-height:120px;display:flex;flex-direction:column;justify-content:center}
+.move{font-size:40px;font-weight:800;color:#ffd66b;line-height:1.1}
+table{width:100%;margin-top:8px;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+td,th{padding:4px 5px;text-align:right;border-top:1px solid #2a3830}
+td:first-child,th:first-child{text-align:left}
+th{font-size:11px;color:#93a89b;font-weight:600}
+tr.top td{font-weight:700;color:#ffd66b}
+.banner{margin-bottom:8px;padding:7px;border-radius:8px;background:#27332c;font-weight:700}
+.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.keys button{background:#fbfaf5;color:#14181a;font-size:21px;padding:12px 0}
+.keys small{display:block;font-size:10px;color:#6b7671}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+details{color:#cfe0d5;font-size:13px}
+summary{cursor:pointer;font-weight:700}
+details p,details ul{margin-top:8px}
+details ul{padding-left:18px}
+.form{display:grid;gap:7px;margin-top:10px}
+.form label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ramp{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}
+.ramp input,.ramp input[type=number]{width:100%;text-align:center;padding:6px 2px}
+#msg{color:#ffd66b;text-align:center;font-size:13px;min-height:19px}
+</style>
+</head>
+<body>
+<main>
+  <div class="seg"><button id="mCasino">Casino table (sit-out)</button><button id="mSolo">Solo game (every hand)</button></div>
+  <div class="stats">
+    <div class="box"><div class="lab">Suggested bet</div><div class="num" id="bet"></div><div class="sub" id="chips"></div></div>
+    <div class="box"><div class="lab">True count</div><div class="num" id="tc"></div><div class="sub" id="rc"></div></div>
+    <div class="box"><div class="lab">Your edge</div><div class="num" id="edge"></div><div class="sub">next hand</div></div>
+    <div class="box"><div class="lab">Bankroll</div><div class="num" id="roll"></div><div class="sub" id="rec"></div></div>
+  </div>
+  <div class="box" id="betRow"><span>Your actual bet this round <span class="sub" id="left"></span></span><input type="number" id="myBet" min="0" step="5" aria-label="Your bet this round"></div>
+  <div class="box zone" id="dz"></div>
+  <div id="hands" style="display:grid;gap:10px"></div>
+  <div class="box zone" id="tz"></div>
+  <div class="box" id="advice" aria-live="polite"></div>
+  <div class="keys" id="keys"></div>
+  <div class="acts">
+    <button id="bStand">Stand (S)</button><button id="bDouble">Double (D)</button>
+    <button id="bSplit">Split (P)</button><button id="bSur">Surrender (R)</button>
+  </div>
+  <div class="acts">
+    <button id="bIns">Insure (I)</button><button id="bNext" class="go">Next round (N)</button>
+    <button id="bUndo">Undo (⌫)</button><button id="bShoe">New shoe</button>
+  </div>
+  <div id="msg"></div>
+
+  <details class="box"><summary>Strategy and betting</summary>
+    <p class="lab">One-tap setups</p>
+    <div class="seg3"><button id="pSafe">Safest</button><button id="pGrow">Balanced (default)</button><button id="pGamble">Biggest swings</button></div>
+    <div class="form">
+      <label>Bet sizing <select id="plan"><option value="flat">Table minimum only</option><option value="half">Half Kelly</option><option value="full">Full Kelly</option><option value="ramp">My own ramp</option></select></label>
+      <div class="sub">Ramp bets by true count: under 1, 1, 2, 3, 4+</div>
+      <div class="ramp" id="ramp"></div>
+      <label>Sit in at true count <input type="number" id="inn" step="0.5"></label>
+      <label>Get up below <input type="number" id="out" step="0.5"></label>
+      <label>Table minimum € <input type="number" id="min" min="5" step="5"></label>
+      <label>Table maximum € <input type="number" id="max" min="5" step="5"></label>
+      <label>Starting bankroll € <input type="number" id="start" min="0" step="50"></label>
+    </div>
+  </details>
+  <details class="box"><summary>What each setup did in simulation</summary>
+    <p>€1,000 start, 5,000 rounds at the table (dozens of hours of play), 6 decks, 20,000 runs each.</p>
+    <table><tr><th>Casino, sitting out</th><th>Ahead</th><th>Broke</th><th>Average</th></tr>
+      <tr><td>In at +2, €5 flat</td><td>67%</td><td>0%</td><td>+€71</td></tr>
+      <tr><td>In at +1, half Kelly</td><td>66%</td><td>0%</td><td>+€139</td></tr>
+      <tr><td>In at +1, full Kelly</td><td>61%</td><td>0%</td><td>+€298</td></tr>
+      <tr><td>In at +1, €5 to €50 ramp</td><td>65%</td><td>22%</td><td>+€522</td></tr></table>
+    <table><tr><th>Solo game, every hand</th><th>Ahead</th><th>Broke</th><th>Average</th></tr>
+      <tr><td>€5 flat</td><td>43%</td><td>2%</td><td>-€67</td></tr>
+      <tr><td>Half Kelly</td><td>45%</td><td>2%</td><td>-€25</td></tr>
+      <tr><td>Full Kelly</td><td>49%</td><td>4%</td><td>+€121</td></tr>
+      <tr><td>€5 to €50 ramp</td><td>60%</td><td>28%</td><td>+€374</td></tr></table>
+    <p>Kelly means betting in proportion to your edge and your bankroll. Below the table minimum it can only bet the minimum.</p>
+  </details>
+  <details class="box"><summary>Table rules</summary>
+    <div class="form">
+      <label>Decks <select id="decks"><option>1</option><option>2</option><option>4</option><option>6</option><option>8</option></select></label>
+      <label>Blackjack pays <select id="bj"><option>3:2</option><option>6:5</option></select></label>
+      <label>Dealer stands on soft 17 <input type="checkbox" id="s17"></label>
+      <label>Double after split <input type="checkbox" id="das"></label>
+      <label>Late surrender <input type="checkbox" id="ls"></label>
+      <label>Dealer checks for blackjack <input type="checkbox" id="peek"></label>
+    </div>
+    <p>Changing decks starts a new shoe. Moves use these rules exactly. Edge and bet sizes for other rules are estimates from the 6-deck figures.</p>
+  </details>
+  <details class="box"><summary>How to use it</summary>
+    <ul>
+      <li><b>Casino:</b> while it says sit out, tap every card you see on the table, then Next round. Join when it gives you a bet.</li>
+      <li><b>When playing:</b> tap the dealer's up card and your cards. Tap other players' cards into their box.</li>
+      <li>Press the button for what you did (stand, double, split, surrender, insure).</li>
+      <li>Finish the dealer's hand before Next round, or it won't be scored.</li>
+      <li>If you bet something different from the suggestion, type it in.</li>
+      <li>New shoe whenever the dealer shuffles.</li>
+      <li>Keys: A, 2 to 9, 0 for ten and pictures, O for other players, N, Backspace.</li>
+    </ul>
+  </details>
+  <details class="box"><summary>Session</summary>
+    <p id="sessLine"></p>
+    <button id="bReset" style="margin-top:8px">Reset session and bankroll</button>
+  </details>
+</main>
+<script>
+/* Exact composition-dependent blackjack EVs. Configurable rules. */
+const Engine=(()=>{
+const SEQ={};
+let H17=false,DAS=true,PEEK=-1,UP=0;
+function seqs(up){
+  const ck=up+'|'+(H17?1:0)+'|'+(PEEK>=0?1:0);
+  if(SEQ[ck])return SEQ[ck];
+  const m=new Map(),k=new Array(10).fill(0);
+  const pk=PEEK>=0?(up===0?9:up===9?0:-1):-1;
+  (function rec(hard,ace,len){
+    for(let c=0;c<10;c++){
+      if(len===0&&c===pk)continue;
+      const h=hard+c+1,a=ace||c===0,soft=a&&h+10<=21,v=soft?h+10:h;
+      k[c]++;
+      const stop=H17?(v>=18||(v===17&&!soft)):(v>=17);
+      if(stop){
+        const key=k.join(',');let e=m.get(key);
+        if(!e){const t=[];for(let i=0;i<10;i++)if(k[i])t.push(i,k[i]);e={t,len:len+1,out:(len===0&&v===21)?6:v>21?5:v-17,n:0};m.set(key,e);}
+        e.n++;
+      }else rec(h,a,len+1);
+      k[c]--;
+    }
+  })(up+1,up===0,0);
+  return SEQ[ck]=[...m.values()];
+}
+let dCache,bCache;
+const key=s=>{let a=0,b=0;for(let i=0;i<5;i++)a=a*400+s[i];for(let i=5;i<9;i++)b=b*400+s[i];return a+':'+(b*4096+s[9]);};
+const total=s=>{let n=0;for(let i=0;i<10;i++)n+=s[i];return n;};
+function dealer(s){
+  const id=key(s);let r=dCache.get(id);if(r)return r;
+  const N=total(s),ff=[1];for(let i=0;i<22;i++)ff.push(ff[i]*(N-i));
+  const scale=PEEK>=0?N/(N-s[PEEK]):1;
+  r=[0,0,0,0,0,0,0];
+  for(const e of seqs(UP)){
+    let p=e.n;const t=e.t;
+    for(let j=0;j<t.length&&p;j+=2){const have=s[t[j]];for(let q=0;q<t[j+1];q++)p*=Math.max(0,have-q);}
+    if(p)r[e.out]+=p/ff[e.len]*scale;
+  }
+  dCache.set(id,r);return r;
+}
+function probs(s){
+  const N=total(s),p=new Array(10);
+  if(PEEK<0){for(let c=0;c<10;c++)p[c]=s[c]/N;return p;}
+  const M=N-s[PEEK];
+  for(let c=0;c<10;c++)p[c]=c===PEEK?s[c]/(N-1):s[c]*(M-1)/(M*(N-1));
+  return p;
+}
+const val=(h,a)=>a&&h+10<=21?h+10:h;
+function stand(s,v){const d=dealer(s);let r=d[5]-d[6];for(let t=17;t<=21;t++){if(t<v)r+=d[t-17];else if(t>v)r-=d[t-17];}return r;}
+function best(s,h,a){
+  const id=key(s)+'|'+h+(a?'a':'');let r=bCache.get(id);if(r!==undefined)return r;
+  const v=val(h,a);r=stand(s,v);if(v<21)r=Math.max(r,hit(s,h,a));bCache.set(id,r);return r;
+}
+function hit(s,h,a){
+  const p=probs(s);let r=0;
+  for(let c=0;c<10;c++){if(!p[c])continue;const h2=h+c+1,a2=a||c===0;
+    if(val(h2,a2)>21){r-=p[c];continue;}s[c]--;r+=p[c]*best(s,h2,a2);s[c]++;}
+  return r;
+}
+function dbl(s,h,a){
+  const p=probs(s);let r=0;
+  for(let c=0;c<10;c++){if(!p[c])continue;const v=val(h+c+1,a||c===0);
+    if(v>21){r-=p[c];continue;}s[c]--;r+=p[c]*stand(s,v);s[c]++;}
+  return 2*r;
+}
+function split(s,rank){
+  const p=probs(s);let r=0;
+  for(let c=0;c<10;c++){if(!p[c])continue;
+    const h=rank+1+c+1,a=rank===0||c===0;s[c]--;
+    let e;
+    if(rank===0)e=stand(s,val(h,a));
+    else{const b=best(s,h,a);e=DAS?Math.max(b,dbl(s,h,a)):b;}
+    r+=p[c]*e;s[c]++;}
+  return 2*r;
+}
+function dealerBJ(s,up){
+  const N=total(s);if(N<1)return 0;
+  if(PEEK>=0)return 0;
+  if(up===0)return s[9]/N;
+  if(up===9)return s[0]/N;
+  return 0;
+}
+function evaluate(shoe,cards,up,o,rules){
+  UP=up;H17=!rules.s17;DAS=rules.das;
+  PEEK=rules.peek?(up===0?9:up===9?0:-1):-1;
+  dCache=new Map();bCache=new Map();
+  const s=shoe.slice(),h=cards.reduce((x,c)=>x+c+1,0),a=cards.includes(0);
+  const v=val(h,a),ev={};
+  const isBJ=cards.length===2&&v===21&&!o.isSplit;
+  if(isBJ){
+    const pay=rules.bj==='6:5'?1.2:1.5;
+    ev.Stand=pay*(1-dealerBJ(s,up));
+    return ev;
+  }
+  ev.Stand=stand(s,v);
+  if(v<21)ev.Hit=hit(s,h,a);
+  if(o.double)ev.Double=dbl(s,h,a);
+  if(o.split)ev.Split=split(s,cards[0]);
+  if(o.surrender)ev.Surrender=-0.5-0.5*dealerBJ(s,up);
+  return ev;
+}
+return{evaluate,val,total};
+})();
+
+
+
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const NAMES=['A','2','3','4','5','6','7','8','9','10'];
+/* measured over 600M simulated rounds, 6D S17 DAS LS, true count buckets -4..+7 */
+const EDGE=[-2.80,-1.61,-1.04,-0.58,-0.11,0.57,1.15,1.74,2.36,3.08,3.78,5.41];
+const VAR=[1.371,1.342,1.331,1.321,1.305,1.295,1.282,1.268,1.288,1.316,1.331,1.314];
+const freshShoe=n=>{const a=new Array(10).fill(4*n);a[9]=16*n;return a;};
+const freshHand=c=>({c:c||[],done:false,dbl:false,split:false,sur:false});
+const freshSess=()=>({net:0,hands:0,wins:0,losses:0,pushes:0});
+const DEF=()=>({mode:'casino',shoe:freshShoe(6),rc:0,seated:false,r:null,plan:'half',ramp:[5,10,20,35,50],inn:1,out:1,
+  min:5,max:500,start:1000,rules:{decks:6,s17:true,das:true,ls:true,peek:true,bj:'3:2'},sess:freshSess()});
+let S=DEF(),past=[],armed=null;
+try{const v=JSON.parse(localStorage.getItem('bjcalc3'));if(v&&v.shoe&&v.r&&v.rules&&v.sess)S=Object.assign(DEF(),v);}catch(e){}
+
+const left=()=>S.shoe.reduce((a,b)=>a+b,0);
+const tc=()=>left()?S.rc/(left()/52):0;
+const hiLo=c=>(c>=1&&c<=5)?1:((c===0||c===9)?-1:0);
+const hardSum=c=>c.reduce((x,y)=>x+y+1,0);
+const total=c=>Engine.val(hardSum(c),c.includes(0));
+const isSoft=c=>c.includes(0)&&hardSum(c)+10<=21;
+const bankroll=()=>S.start+S.sess.net;
+const bucket=t=>Math.max(-4,Math.min(7,Math.floor(t)))+4;
+function ruleShift(){const r=S.rules;return(({1:0.48,2:0.19,4:0.06,6:0,8:-0.02})[r.decks]||0)-(r.s17?0:0.22)-(r.das?0:0.14)-(r.ls?0:0.08)-(r.peek?0:0.11)-(r.bj==='6:5'?1.39:0);}
+const edgeAt=t=>EDGE[bucket(t)]+ruleShift();
+function seatNow(){const t=tc();if(t>=S.inn)return true;if(t<Math.min(S.out,S.inn))return false;return S.seated;}
+function suggest(){
+  if(S.mode==='casino'&&!seatNow())return 0;
+  const t=tc(),e=edgeAt(t);let b=S.min;
+  if(S.plan==='ramp')b=S.ramp[Math.max(0,Math.min(4,Math.floor(t)))];
+  else if((S.plan==='half'||S.plan==='full')&&e>0)b=(S.plan==='half'?0.5:1)*(e/100)/VAR[bucket(t)]*bankroll();
+  b=Math.floor(b/5)*5;
+  b=Math.max(S.min,Math.min(S.max,b));
+  return Math.max(0,Math.min(b,Math.floor(bankroll()/5)*5));
+}
+const curBet=()=>{const r=S.r;return r.custom!==null?r.custom:r.bet!==null?r.bet:suggest();};
+const playing=()=>S.mode==='solo'||curBet()>0;
+function newRound(){
+  S.r={dealer:[],table:[],hands:[freshHand()],act:'d',bet:null,custom:null,ins:false};
+  if(!playing())S.r.act='t';
+}
+if(!S.r)newRound();
+
+const save=()=>{past.push(JSON.stringify(S));if(past.length>600)past.shift();armed=null;};
+function say(t){$('msg').textContent=t;}
+function advance(){
+  const h=S.r.hands,from=typeof S.r.act==='number'?S.r.act:-1;
+  for(let i=from+1;i<h.length;i++)if(!h[i].done){S.r.act=i;return;}
+  const j=h.findIndex(x=>!x.done);S.r.act=j>=0?j:'d';
+}
+function add(c){
+  if(!S.shoe[c]){say('No '+NAMES[c]+'s left. Press New shoe if the dealer shuffled.');return;}
+  save();const r=S.r;
+  if(r.bet===null){const b=suggest();S.seated=seatNow();r.bet=b;}
+  S.shoe[c]--;S.rc+=hiLo(c);
+  if(r.act==='t')r.table.push(c);
+  else if(r.act==='d'){r.dealer.push(c);if(r.dealer.length===1&&playing()&&r.hands.some(h=>!h.done))advance();}
+  else{
+    const h=r.hands[r.act];h.c.push(c);
+    if(total(h.c)>=21||(h.dbl&&h.c.length>=3)||(h.split&&h.c[0]===0&&h.c.length>=2))h.done=true;
+    if(h.done)advance();else if(!r.dealer.length&&h.c.length===2)r.act='d';
+  }
+  say('');render();
+}
+const cur=()=>typeof S.r.act==='number'&&playing()?S.r.hands[S.r.act]:null;
+function can(){
+  const r=S.r,h=cur(),two=!!h&&!h.done&&!h.dbl&&h.c.length===2,f=r.hands[0];
+  return{
+    stand:!!h&&!h.done&&h.c.length>=2&&!(h.dbl&&h.c.length===2),
+    double:two&&(!h.split||S.rules.das),
+    split:two&&h.c[0]===h.c[1]&&r.hands.length<4,
+    surrender:two&&!h.split&&r.hands.length===1&&S.rules.ls,
+    insure:playing()&&!r.ins&&r.dealer.length===1&&r.dealer[0]===0&&r.hands.length===1&&f.c.length===2&&!f.dbl&&!f.sur
+  };
+}
+function act(kind){
+  if(!can()[kind])return;
+  save();const r=S.r,h=cur();say('');
+  if(kind==='insure'){r.ins=true;say('Insurance noted.');}
+  else if(kind==='stand'){h.done=true;advance();}
+  else if(kind==='surrender'){h.done=true;h.sur=true;advance();}
+  else if(kind==='double'){h.dbl=true;say('Tap the one card you got.');}
+  else{const a=freshHand([h.c[0]]),b=freshHand([h.c[1]]);a.split=b.split=true;r.hands.splice(r.act,1,a,b);say('Tap the second card for each hand.');}
+  render();
+}
+/* why a round can't be scored yet, or '' */
+function unfinished(){
+  const r=S.r;
+  if(!playing()||!r.hands.some(h=>h.c.length))return '';
+  if(r.hands.some(h=>h.c.length<2||(h.dbl&&h.c.length<3)))return 'One of your hands is missing a card.';
+  if(r.dealer.length<2)return "The dealer's hole card is missing.";
+  const t=total(r.dealer),needs=r.hands.some(h=>!h.sur&&total(h.c)<=21&&!(h.c.length===2&&total(h.c)===21&&!h.split));
+  const stands=t>=18||(t===17&&(S.rules.s17||!isSoft(r.dealer)));
+  return needs&&!stands?'The dealer is on '+t+' and still has to draw.':'';
+}
+function settle(){
+  const r=S.r,bet=curBet();
+  if(!playing()||!bet||!r.hands.some(h=>h.c.length))return null;
+  const dt=total(r.dealer),dBJ=r.dealer.length===2&&dt===21,pay=S.rules.bj==='6:5'?1.2:1.5;
+  const out={net:r.ins?(dBJ?bet:-bet/2):0,hands:0,wins:0,losses:0,pushes:0};
+  for(const h of r.hands){
+    const stake=h.dbl?2*bet:bet,p=total(h.c),pBJ=h.c.length===2&&p===21&&!h.split;let res;
+    if(h.sur)res=(dBJ&&!S.rules.peek)?-bet:-bet/2;
+    else if(pBJ)res=dBJ?0:pay*bet;
+    else if(dBJ||p>21)res=-stake;
+    else if(dt>21||p>dt)res=stake;
+    else res=p<dt?-stake:0;
+    out.hands++;out.net+=res;if(res>0)out.wins++;else if(res<0)out.losses++;else out.pushes++;
+  }
+  return out;
+}
+function next(){
+  const why=unfinished();
+  if(why&&armed!=='next'){armed='next';say(why+' Press Next round again to skip scoring it.');return;}
+  const res=why?null:settle();
+  save();
+  if(res)for(const k in res)S.sess[k]+=res[k];
+  newRound();say(res?money(res.net)+' this round':'');render();
+}
+function newShoe(){
+  if(armed!=='shoe'){armed='shoe';say('This wipes the count. Press New shoe again to confirm.');return;}
+  save();S.shoe=freshShoe(S.rules.decks);S.rc=0;S.seated=false;newRound();say('Fresh shoe.');render();
+}
+function undo(){if(!past.length)return;S=JSON.parse(past.pop());say('');render();}
+
+const money=v=>(v>=0?'+€':'-€')+Math.abs(v).toFixed(2);
+const signed=(v,d)=>(v>0?'+':'')+v.toFixed(d);
+function chips(v){const o=[];for(const d of[500,100,25,5]){const n=Math.floor(v/d);if(n){o.push(n+'×'+d);v-=n*d;}}return o.join(' + ');}
+const cardsHTML=(c,empty)=>c.length?c.map(x=>'<span class="card">'+NAMES[x]+'</span>').join(''):'<span class="hint">'+empty+'</span>';
+const label=c=>!c.length?'':total(c)>21?'Bust ('+total(c)+')':(isSoft(c)&&total(c)<21?'Soft ':'')+total(c);
+const bestOf=ev=>Object.keys(ev).sort((a,b)=>ev[b]-ev[a]);
+function advice(){
+  const r=S.r,h=cur(),o=can();let top='';
+  if(!playing())return '<div class="move">SIT OUT</div><div class="hint">Tap the cards you see, then Next round. Sit in at true count '+signed(S.inn,1)+'.</div>';
+  if(r.dealer.length===1&&r.dealer[0]===0&&r.hands.length===1&&r.hands[0].c.length===2){
+    const p=S.shoe[9]/left(),f=r.hands[0].c,bjk=total(f)===21;
+    top='<div class="banner '+(p>1/3?'good':'bad')+'">'+(bjk?'Even money: ':'Insurance: ')+(p>1/3?'TAKE IT':'NO')+' ('+(p*100).toFixed(1)+'% tens, needs 33.3%)</div>';
+  }
+  if(!r.dealer.length)return top+(r.hands[0].c.length>=2?"Now tap the dealer's up card.":"Tap the dealer's up card to start.");
+  if(!h){
+    if(r.hands.every(x=>x.done))return top+'<div><b>Hand over.</b></div><div class="hint">Finish the dealer\'s cards, then Next round.</div>';
+    return top+'Tap your box to carry on.';
+  }
+  if(h.done)return top+'<span class="hint">This hand is finished.</span>';
+  if(h.c.length<2)return top+'Tap your '+(h.c.length?'second card':'two cards')+'.';
+  if(h.dbl)return top+'Tap the card you got on the double.';
+  const up=r.dealer[0],opts={double:o.double,split:o.split,surrender:o.surrender,isSplit:h.split};
+  const ev=Engine.evaluate(S.shoe,h.c,up,opts,S.rules),list=bestOf(ev),bet=curBet()||S.min;
+  const fresh=freshShoe(S.rules.decks);h.c.forEach(c=>fresh[c]--);fresh[up]--;
+  const usual=fresh.every(n=>n>=0)?bestOf(Engine.evaluate(fresh,h.c,up,opts,S.rules))[0]:list[0];
+  const gap=list[1]?ev[list[0]]-ev[list[1]]:1;
+  return top+'<div class="move">'+list[0].toUpperCase()+'</div>'+
+    (usual!==list[0]?'<div class="mid"><b>Changed by the cards gone</b> <span class="sub">(fresh shoe: '+usual+')</span></div>':'')+
+    (gap<0.01?'<div class="sub">Very close call</div>':'')+
+    '<table><tr><th>Move</th><th>Average result on €'+bet+'</th></tr>'+
+    list.map((k,i)=>'<tr class="'+(i?'':'top')+'"><td>'+k+'</td><td>'+money(ev[k]*bet)+'</td></tr>').join('')+'</table>'+
+    (S.rules.peek&&(up===0||up===9)?'<div class="sub">Dealer turned over blackjack? Tap the dealer box, then that card.</div>':'');
+}
+function zone(el,on,title,cards,empty,extra){
+  el.className='box zone'+(on?' on':'');
+  el.innerHTML='<div class="zhead"><span class="lab">'+title+'</span><b>'+(extra===undefined?label(cards):extra)+'</b></div><div class="cards">'+cardsHTML(cards,empty)+'</div>';
+}
+function render(){
+  armed=null;const r=S.r,t=tc(),sug=suggest(),e=edgeAt(t),casino=S.mode==='casino';
+  $('mCasino').className=casino?'sel':'';$('mSolo').className=casino?'':'sel';
+  $('bet').textContent=sug?'€'+sug:'€0';
+  $('chips').textContent=sug?chips(sug):'sit out';$('chips').className='sub '+(sug?'':'bad');
+  $('tc').textContent=signed(t,1);$('tc').className='num '+(t>=1?'good':t<0?'bad':'');
+  $('rc').textContent='running '+signed(S.rc,0);
+  $('edge').textContent=signed(e,1)+'%';$('edge').className='num '+(e>0?'good':'bad');
+  $('roll').textContent='€'+Math.round(bankroll());
+  $('rec').textContent=S.sess.wins+'W '+S.sess.losses+'L '+S.sess.pushes+'P';
+  $('left').textContent='· '+left()+' of '+52*S.rules.decks+' cards left';
+  if(document.activeElement!==$('myBet'))$('myBet').value=curBet();
+  zone($('dz'),r.act==='d','Dealer',r.dealer,'Up card goes here');
+  $('hands').innerHTML=playing()?r.hands.map((h,i)=>'<div class="box zone'+(r.act===i?' on':'')+'" data-h="'+i+'"><div class="zhead"><span class="lab">'+
+    (r.hands.length>1?'Your hand '+(i+1):'Your hand')+(h.dbl?' · doubled':'')+(h.sur?' · surrendered':h.done?' · done':'')+
+    '</span><b>'+label(h.c)+'</b></div><div class="cards">'+cardsHTML(h.c,'Your cards go here')+'</div></div>').join(''):'';
+  $('tz').hidden=!casino;
+  zone($('tz'),r.act==='t',"Other players' cards (O)",r.table,'Every other card you see',r.table.length||'');
+  $('advice').innerHTML=advice();
+  [...$('keys').children].forEach((b,i)=>b.disabled=!S.shoe[i]);
+  const o=can();
+  $('bStand').disabled=!o.stand;$('bDouble').disabled=!o.double;$('bSplit').disabled=!o.split;$('bSur').disabled=!o.surrender;$('bIns').disabled=!o.insure;
+  $('bUndo').disabled=!past.length;
+  if(left()<=13*S.rules.decks&&r.bet===null)say("Shuffle is due. Press New shoe when the dealer does.");
+  const s=S.sess;
+  $('sessLine').textContent=s.hands+' hands · '+s.wins+' won, '+s.losses+' lost, '+s.pushes+' pushed · net '+money(s.net)+'. A few hundred hands is mostly luck, so don\'t read your edge off this.';
+  try{localStorage.setItem('bjcalc3',JSON.stringify(S));}catch(err){}
+}
+NAMES.forEach((n,i)=>{const b=document.createElement('button');b.innerHTML=n+(i===9?'<small>J Q K</small>':'');b.onclick=()=>add(i);$('keys').appendChild(b);});
+const pick=z=>{S.r.act=z;render();};
+$('dz').onclick=()=>pick('d');$('tz').onclick=()=>pick('t');
+$('hands').onclick=e=>{const z=e.target.closest('[data-h]');if(z)pick(+z.dataset.h);};
+for(const[id,k]of[['bStand','stand'],['bDouble','double'],['bSplit','split'],['bSur','surrender'],['bIns','insure']])$(id).onclick=()=>act(k);
+$('bNext').onclick=next;$('bShoe').onclick=newShoe;$('bUndo').onclick=undo;
+$('myBet').onchange=e=>{save();S.r.custom=Math.max(0,+e.target.value||0);
+  if(!S.r.hands[0].c.length)S.r.act=playing()?'d':'t';e.target.blur();render();};
+/* a settings change re-works the suggestion for a round not yet dealt */
+function changed(){if(S.r.bet===null)newRound();else if(!playing())S.r.act='t';render();}
+function setMode(m){save();S.mode=m;changed();}
+$('mCasino').onclick=()=>setMode('casino');$('mSolo').onclick=()=>setMode('solo');
+function fill(){
+  for(const k of['plan','inn','out','min','max','start'])$(k).value=S[k];
+  $('decks').value=S.rules.decks;$('bj').value=S.rules.bj;for(const k of['s17','das','ls','peek'])$(k).checked=S.rules[k];
+  [...$('ramp').children].forEach((x,i)=>x.value=S.ramp[i]);
+}
+S.ramp.forEach((_,i)=>{const x=document.createElement('input');x.type='number';x.min=0;x.step=5;x.setAttribute('aria-label','Ramp bet '+(i+1));
+  x.onchange=()=>{save();S.ramp[i]=Math.max(0,+x.value||0);S.plan='ramp';fill();changed();};$('ramp').appendChild(x);});
+for(const k of['plan','inn','out','min','max','start'])$(k).onchange=e=>{save();S[k]=k==='plan'?e.target.value:+e.target.value||0;changed();};
+const preset=(plan,n)=>()=>{save();S.plan=plan;S.inn=n;S.out=n;S.ramp=[5,10,20,35,50];fill();changed();say('Setup applied.');};
+$('pSafe').onclick=preset('flat',2);$('pGrow').onclick=preset('half',1);$('pGamble').onclick=preset('ramp',1);
+$('decks').onchange=e=>{save();S.rules.decks=+e.target.value;S.shoe=freshShoe(S.rules.decks);S.rc=0;S.seated=false;newRound();render();};
+$('bj').onchange=e=>{save();S.rules.bj=e.target.value;changed();};
+for(const k of['s17','das','ls','peek'])$(k).onchange=e=>{save();S.rules[k]=e.target.checked;changed();};
+$('bReset').onclick=()=>{save();S.sess=freshSess();say('Session reset.');render();};
+document.addEventListener('keydown',e=>{
+  if(['INPUT','SELECT'].includes(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key.toLowerCase(),acts={s:'stand',d:'double',p:'split',r:'surrender',i:'insure'};
+  if(k==='a'||k==='1')add(0);else if(/^[2-9]$/.test(k))add(+k-1);else if(['0','t','j','q','k'].includes(k))add(9);
+  else if(acts[k])act(acts[k]);else if(k==='o'&&S.mode==='casino')pick('t');
+  else if(k==='n')next();else if(k==='backspace')undo();else return;
+  e.preventDefault();
+});
+fill();render();
+</script>
+</body>
+</html>
